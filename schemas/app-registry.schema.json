@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vanellyetm-ux.github.io/testflight-admin/schemas/app-registry.schema.json",
+  "title": "iOS TestFlight App Registry Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appId",
+    "name",
+    "sourceType",
+    "status",
+    "evidenceClass"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "appId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceType": {
+      "enum": [
+        "existing_repository",
+        "new_app_record"
+      ]
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fullName",
+        "ref"
+      ],
+      "properties": {
+        "fullName": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        }
+      }
+    },
+    "bundleId": {
+      "type": "string",
+      "description": "Only a verified Apple-registered bundle identifier; omit until confirmed."
+    },
+    "appleAppId": {
+      "type": "string",
+      "description": "Only a verified App Store Connect app ID; omit until confirmed."
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "bundleId",
+          "kind"
+        ],
+        "properties": {
+          "bundleId": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "keyboard",
+              "share",
+              "widget",
+              "other"
+            ]
+          }
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "source_verified",
+        "evidence_reviewed",
+        "implementation_verified",
+        "promotion_approved",
+        "published",
+        "blocked"
+      ]
+    },
+    "evidenceClass": {
+      "enum": [
+        "PROPOSED",
+        "SOURCE_VERIFIED",
+        "TEST_VERIFIED",
+        "CONFIGURED_NOT_EXECUTED",
+        "UNVERIFIED"
+      ]
+    },
+    "signing": {
+      "enum": [
+        "not_configured",
+        "configured_unverified",
+        "verified"
+      ]
+    },
+    "testflight": {
+      "enum": [
+        "not_uploaded",
+        "uploaded_processing",
+        "available_internal",
+        "available_external",
+        "rejected",
+        "unknown"
+      ]
+    },
+    "humanApproval": {
+      "type": "object",
+      "properties": {
+        "approved": {
+          "type": "boolean"
+        },
+        "approver": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "scope": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
