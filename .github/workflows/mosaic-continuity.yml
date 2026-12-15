@@ -1,0 +1,44 @@
+name: MOSAIC continuous verification
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 14 * * *"
+  push:
+    branches:
+      - feature/mosaic-olpirt-foundation-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosaic-continuity
+  cancel-in-progress: false
+
+jobs:
+  verify-and-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated staging branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mosaic-olpirt-foundation-20261215
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile policy and report tools
+        run: python -m py_compile tools/mosaic_guard.py tools/continuity_report.py
+      - name: Run policy tests
+        run: python -m unittest discover -s tests -p "test_mosaic_guard.py" -v
+      - name: Validate event schema JSON
+        run: python -m json.tool schemas/motion-dna.schema.json > /dev/null
+      - name: Generate continuity report
+        run: python tools/continuity_report.py
+      - name: Retain report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mosaic-continuity-report
+          path: continuity-report.md
+          retention-days: 30
