@@ -18,13 +18,31 @@ def canonical_digest(value: dict[str, Any]) -> str:
     payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+def _scope_covers(scope: str, resource_id: str) -> bool:
+    """Require exact resource scope or a path-delimited parent scope."""
+    return bool(scope and resource_id and
+                (resource_id == scope or resource_id.startswith(scope.rstrip("/") + "/")))
+
+def _valid_approval(event: dict[str, Any]) -> bool:
+    auth = event.get("authorization", {})
+    evidence = event.get("evidence", {})
+    resource_id = event.get("resource", {}).get("id", "")
+    return (
+        auth.get("approved") is True
+        and bool(evidence.get("approval_reference"))
+        and _scope_covers(auth.get("scope", ""), resource_id)
+        and bool(auth.get("approver_id"))
+        and auth.get("approver_id") not in {
+            event.get("observer", {}).get("id"),
+            event.get("operator", {}).get("id"),
+        }
+    )
+
 def pons_should_wake(event: dict[str, Any]) -> bool:
     resource = event.get("resource", {})
     evidence = event.get("evidence", {})
-    authorization = event.get("authorization", {})
     observer = event.get("observer", {})
     operator = event.get("operator", {})
-    approver_id = authorization.get("approver_id")
     return all((
         resource.get("protected_ip") is True,
         resource.get("owner_controlled") is True,
@@ -33,36 +51,36 @@ def pons_should_wake(event: dict[str, Any]) -> bool:
         bool(evidence.get("baseline_sha256")),
         bool(evidence.get("observed_sha256")),
         evidence.get("baseline_sha256") != evidence.get("observed_sha256"),
-        authorization.get("approved") is not True,
+        not _valid_approval(event),
         observer.get("read_only") is True,
         observer.get("id") != operator.get("id"),
-        approver_id not in {observer.get("id"), operator.get("id")},
     ))
 
 def authorize_containment(event: dict[str, Any], action: str, target_is_owned: bool,
                           reversible: bool, rollback_tested: bool) -> tuple[bool, str]:
     """Return a decision only; never execute the proposed containment."""
     auth = event.get("authorization", {})
+    evidence = event.get("evidence", {})
+    resource = event.get("resource", {})
     observer = event.get("observer", {})
     operator = event.get("operator", {})
-    approver = auth.get("approver_id")
     if action not in ALLOWED_CONTAINMENT:
         return False, "Action is outside the permitted narrow containment set."
-    if not target_is_owned or event.get("resource", {}).get("owner_controlled") is not True:
+    if not target_is_owned or resource.get("owner_controlled") is not True:
         return False, "Target ownership/control is not established."
     if not reversible or not rollback_tested:
         return False, "Containment must be reversible with a tested rollback."
-    if auth.get("approved") is not True or not approver:
-        return False, "Independent approval is required."
-    if approver in {observer.get("id"), operator.get("id")}:
-        return False, "Observer/operator cannot approve their own action."
-    if observer.get("id") == operator.get("id"):
-        return False, "Observer and operator must be separate authorities."
+    if not _valid_approval(event):
+        return False, "Independent, scope-matching approval is required."
+    if observer.get("read_only") is not True or observer.get("id") == operator.get("id"):
+        return False, "Observer must be read-only and separate from the operator."
     if event.get("classification") != PONS_WAKE_CLASS:
         return False, "Confirmed tampering classification is required."
-    if not auth.get("scope"):
-        return False, "Explicit resource scope is required."
-    return True, "Approved for execution by a separately reviewed adapter."
+    if evidence.get("independently_verified") is not True:
+        return False, "Independent evidence verification is required."
+    if evidence.get("baseline_sha256") == evidence.get("observed_sha256"):
+        return False, "No verified integrity difference exists."
+    return True, "Policy gate passed; a separately reviewed adapter may execute the scoped action."
 
 def validate_event(event: dict[str, Any]) -> list[str]:
     errors: list[str] = []
@@ -78,6 +96,8 @@ def validate_event(event: dict[str, Any]) -> list[str]:
         errors.append("Observer must be read-only.")
     if event["observer"].get("id") == event["operator"].get("id"):
         errors.append("Observer and operator identities must differ.")
-    if event["classification"] == PONS_WAKE_CLASS and not pons_should_wake(event):
-        errors.append("PONS wake conditions are not independently established.")
+    if event["classification"] == PONS_WAKE_CLASS and not (
+        pons_should_wake(event) or _valid_approval(event)
+    ):
+        errors.append("PONS wake conditions or valid approval are not established.")
     return errors
