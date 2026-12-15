@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MOSAIC Motion DNA Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "event_id",
+    "timestamp_utc",
+    "resource",
+    "operation",
+    "observer",
+    "evidence",
+    "classification",
+    "operator",
+    "authorization",
+    "disposition"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "MOSAIC-1"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 8
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resource": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "owner_controlled"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string"
+        },
+        "owner_controlled": {
+          "type": "boolean"
+        },
+        "protected_ip": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "type": "string",
+      "enum": [
+        "create",
+        "modify",
+        "delete",
+        "move",
+        "permission_change",
+        "network_change",
+        "deploy",
+        "sync",
+        "read",
+        "unknown"
+      ]
+    },
+    "observer": {
+      "type": "object",
+      "required": [
+        "id",
+        "read_only"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "read_only": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "source",
+        "baseline_sha256",
+        "observed_sha256",
+        "independently_verified"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "baseline_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "observed_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "independently_verified": {
+          "type": "boolean"
+        },
+        "approval_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "unresolved",
+        "disproven",
+        "confirmed_tampering"
+      ]
+    },
+    "operator": {
+      "type": "object",
+      "required": [
+        "id",
+        "proposed_action"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "proposed_action": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "authorization": {
+      "type": "object",
+      "required": [
+        "approved",
+        "approver_id",
+        "scope",
+        "preapproved_emergency_policy"
+      ],
+      "properties": {
+        "approved": {
+          "type": "boolean"
+        },
+        "approver_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": "string"
+        },
+        "preapproved_emergency_policy": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "disposition": {
+      "type": "string",
+      "enum": [
+        "observe",
+        "hold",
+        "quarantine",
+        "restore",
+        "release",
+        "reject"
+      ]
+    },
+    "previous_event_hash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-fA-F0-9]{64}$"
+    }
+  }
+}
