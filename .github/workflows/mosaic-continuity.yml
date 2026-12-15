@@ -2,8 +2,6 @@ name: MOSAIC continuous verification
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 14 * * *"
   push:
     branches:
       - feature/mosaic-olpirt-foundation-20261215
