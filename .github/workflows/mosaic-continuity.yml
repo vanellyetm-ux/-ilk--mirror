@@ -26,10 +26,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile policy and report tools
-        run: python -m py_compile tools/mosaic_guard.py tools/continuity_report.py
-      - name: Run policy tests
-        run: python -m unittest discover -s tests -p "test_mosaic_guard.py" -v
+      - name: Compile verifier, adapter, lifecycle, and report tools
+        run: python -m py_compile tools/mosaic_guard.py tools/gate_lifecycle.py tools/changelink_verifier.py tools/changelink_adapter.py tools/continuity_report.py
+      - name: Run all policy and adapter tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
       - name: Validate event schema JSON
         run: python -m json.tool schemas/motion-dna.schema.json > /dev/null
       - name: Generate continuity report
