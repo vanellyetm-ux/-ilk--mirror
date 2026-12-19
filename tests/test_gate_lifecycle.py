@@ -94,5 +94,14 @@ class GateLifecycleTests(unittest.TestCase):
         self.assertEqual(replay, reopened)
         self.assertIn("Replay rejected", message)
 
+    def test_rejects_replay_of_legacy_last_event_record(self):
+        legacy = GateRecord(GateState.CLOSED, 1, "legacy-event")
+        replay, message = observe_event(
+            legacy, event_id="legacy-event", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        self.assertEqual(replay, legacy)
+        self.assertIn("Replay rejected", message)
+
 if __name__ == "__main__":
     unittest.main()
