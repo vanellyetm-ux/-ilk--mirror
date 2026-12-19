@@ -40,7 +40,7 @@ def observe_event(record: GateRecord, *, event_id: str, tampering_suspected: boo
     """Close only this enrolled gate on independently verified unauthorized tampering."""
     if not event_id or not resource_in_scope:
         return record, "Hold: event identity or enrolled scope is missing."
-    if event_id in record.processed_event_ids:
+    if event_id == record.last_event_id or event_id in record.processed_event_ids:
         return record, "Replay rejected: event identity was already processed."
 
     if tampering_suspected and not (independently_verified and unauthorized):
