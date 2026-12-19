@@ -58,5 +58,50 @@ class GateLifecycleTests(unittest.TestCase):
         self.assertEqual(rec, closed)
 
 
+    def test_replayed_event_is_rejected_even_after_a_newer_event(self):
+        first, _ = observe_event(
+            GateRecord(), event_id="event-A", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        second, _ = observe_event(
+            first, event_id="event-B", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        replay, message = observe_event(
+            second, event_id="event-A", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        self.assertEqual(replay, second)
+        self.assertIn("Replay rejected", message)
+        self.assertEqual(replay.incident_sequence, 2)
+
+    def test_replay_history_survives_restore_and_reopen(self):
+        closed, _ = observe_event(
+            GateRecord(), event_id="event-C", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        restoring, _ = begin_restore(
+            closed, trusted_source=True, owner_approved=True, isolated=True,
+        )
+        reopened, _ = verify_and_reopen(
+            restoring, independent_retest_passed=True, authorization_valid=True,
+            functionality_passed=True, rollback_ready=True, separate_approver=True,
+        )
+        replay, message = observe_event(
+            reopened, event_id="event-C", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        self.assertEqual(replay, reopened)
+        self.assertIn("Replay rejected", message)
+
+    def test_rejects_replay_of_legacy_last_event_record(self):
+        legacy = GateRecord(GateState.CLOSED, 1, "legacy-event")
+        replay, message = observe_event(
+            legacy, event_id="legacy-event", tampering_suspected=True,
+            independently_verified=True, unauthorized=True, resource_in_scope=True,
+        )
+        self.assertEqual(replay, legacy)
+        self.assertIn("Replay rejected", message)
+
 if __name__ == "__main__":
     unittest.main()

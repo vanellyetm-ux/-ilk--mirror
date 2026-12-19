@@ -25,7 +25,7 @@ All MOSAIC-governed gates adopt this fail-closed lifecycle:
 5. VERIFYING requires independent integrity, authorization, functionality, and rollback checks.
 6. OPEN returns only after all checks pass and a separate approver records the release decision.
 
-Missing, stale, contradictory, or incomplete evidence leaves the gate closed. A new verified tamper event closes it again and starts a new incident sequence; prior evidence is immutable. No gate may declare itself restored.
+Missing, stale, contradictory, or incomplete evidence leaves the gate closed. A new verified tamper event closes it again and starts a new incident sequence; prior evidence is immutable. Repeated event IDs are rejected by the in-process gate record, including after restore/reopen. This cache is not durable across process restarts or distributed observers: production replay resistance requires a persistent append-only event ledger with uniqueness enforcement and independently verified checkpoints. No gate may declare itself restored.
 
 New concepts may be proposed at any gate while it is closed, but they enter a non-executing proposal queue only. Every proposal needs provenance, scope, expected benefit, risks, falsification tests, and rollback. A proposal cannot bypass or reopen a closed gate.
 
@@ -72,7 +72,8 @@ PONS may re-enter its monitoring/armed state after each completed incident and m
 - Observer and operator identities are distinct.
 - Evidence has source, timestamp, digest, and resource scope.
 - Unauthorized or missing approvals fail closed.
-- Replay, stale approval, mismatched scope, and rollback absence fail closed.
+- Replay within one gate-record lifetime, stale approval, mismatched scope, and rollback absence fail closed.
+- A persistent append-only ledger rejects replay across restarts and observers before production enrollment; the in-memory cache alone is insufficient.
 - Confirmed unauthorized tampering closes only the affected enrolled gate.
 - A gate cannot reopen without independent clean retest and separate release approval.
 - Repeated incidents create new records and re-close the gate.

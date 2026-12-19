@@ -18,6 +18,20 @@ class GateRecord:
     state: GateState = GateState.OPEN
     incident_sequence: int = 0
     last_event_id: str = ""
+    # In-memory replay cache only. A durable append-only event ledger is still
+    # required across process restarts and distributed observers.
+    processed_event_ids: tuple[str, ...] = ()
+
+
+def _remember(record: GateRecord, event_id: str, *, state: GateState,
+              incident_sequence: int | None = None) -> GateRecord:
+    return GateRecord(
+        state=state,
+        incident_sequence=(record.incident_sequence if incident_sequence is None
+                           else incident_sequence),
+        last_event_id=event_id,
+        processed_event_ids=record.processed_event_ids + (event_id,),
+    )
 
 
 def observe_event(record: GateRecord, *, event_id: str, tampering_suspected: bool,
@@ -26,14 +40,18 @@ def observe_event(record: GateRecord, *, event_id: str, tampering_suspected: boo
     """Close only this enrolled gate on independently verified unauthorized tampering."""
     if not event_id or not resource_in_scope:
         return record, "Hold: event identity or enrolled scope is missing."
+    if event_id == record.last_event_id or event_id in record.processed_event_ids:
+        return record, "Replay rejected: event identity was already processed."
+
     if tampering_suspected and not (independently_verified and unauthorized):
-        return GateRecord(GateState.SUSPECTED, record.incident_sequence, event_id), (
+        return _remember(record, event_id, state=GateState.SUSPECTED), (
             "Suspected event: preserve evidence; do not mutate or reopen."
         )
     if tampering_suspected and independently_verified and unauthorized:
-        return GateRecord(GateState.CLOSED, record.incident_sequence + 1, event_id), (
-            "Affected gate closed; evidence preserved; independent recovery required."
-        )
+        return _remember(
+            record, event_id, state=GateState.CLOSED,
+            incident_sequence=record.incident_sequence + 1,
+        ), "Affected gate closed; evidence preserved; independent recovery required."
     return record, "No verified unauthorized tampering; gate state unchanged."
 
 
@@ -43,9 +61,10 @@ def begin_restore(record: GateRecord, *, trusted_source: bool,
         return record, "Restore denied: gate is not closed."
     if not (trusted_source and owner_approved and isolated):
         return record, "Restore denied: trusted, approved, isolated recovery is required."
-    return GateRecord(GateState.RESTORING, record.incident_sequence, record.last_event_id), (
-        "Restoration may proceed in isolation; original evidence remains preserved."
-    )
+    return GateRecord(
+        GateState.RESTORING, record.incident_sequence, record.last_event_id,
+        record.processed_event_ids,
+    ), "Restoration may proceed in isolation; original evidence remains preserved."
 
 
 def verify_and_reopen(record: GateRecord, *, independent_retest_passed: bool,
@@ -55,12 +74,14 @@ def verify_and_reopen(record: GateRecord, *, independent_retest_passed: bool,
         return record, "Reopen denied: gate is not in RESTORING."
     if not all((independent_retest_passed, authorization_valid, functionality_passed,
                 rollback_ready, separate_approver)):
-        return GateRecord(GateState.VERIFYING, record.incident_sequence, record.last_event_id), (
-            "Gate remains closed pending every independent release check."
-        )
-    return GateRecord(GateState.OPEN, record.incident_sequence, record.last_event_id), (
-        "Gate reopened after independent verification and separate approval."
-    )
+        return GateRecord(
+            GateState.VERIFYING, record.incident_sequence, record.last_event_id,
+            record.processed_event_ids,
+        ), "Gate remains closed pending every independent release check."
+    return GateRecord(
+        GateState.OPEN, record.incident_sequence, record.last_event_id,
+        record.processed_event_ids,
+    ), "Gate reopened after independent verification and separate approval."
 
 
 def rearm_pons(record: GateRecord) -> tuple[GateRecord, str]:
